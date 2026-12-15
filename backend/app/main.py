@@ -52,6 +52,7 @@ SKIN_WEIGHTS = {
     "chubby": 1.0,
 }
 _skin_model = None
+DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
 
 
 def env_list(name: str, defaults: list[str]) -> list[str]:
@@ -80,14 +81,22 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
-def get_groq_api_key() -> str:
+def get_env_value(key: str, default: str = "") -> str:
     if ENV_PATH.exists():
         for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
-            if line.startswith("GROQ_API_KEY="):
-                api_key = line.split("=", 1)[1].strip().strip('"').strip("'")
-                if api_key:
-                    return api_key
-    return os.environ.get("GROQ_API_KEY", "").strip().strip('"').strip("'")
+            if line.startswith(f"{key}="):
+                value = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if value:
+                    return value
+    return os.environ.get(key, default).strip().strip('"').strip("'")
+
+
+def get_groq_api_key() -> str:
+    return get_env_value("GROQ_API_KEY")
+
+
+def get_groq_model() -> str:
+    return get_env_value("GROQ_MODEL", DEFAULT_GROQ_MODEL) or DEFAULT_GROQ_MODEL
 
 
 def init_db() -> None:
@@ -574,7 +583,7 @@ def groq_recommendations(system_prompt: str, user_prompt: str, fallback: list[st
         return fallback
 
     payload = {
-        "model": os.environ.get("GROQ_MODEL", "llama-3.1-8b-instant"),
+        "model": get_groq_model(),
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -611,7 +620,7 @@ def groq_json_recommendations(system_prompt: str, user_prompt: str, fallback: di
         return fallback
 
     payload = {
-        "model": os.environ.get("GROQ_MODEL", "llama-3.1-8b-instant"),
+        "model": get_groq_model(),
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -656,7 +665,7 @@ def groq_text_reply(system_prompt: str, messages: list[dict], fallback: str) -> 
     if not api_key:
         return fallback, "missing_key"
     payload = {
-        "model": os.environ.get("GROQ_MODEL", "llama-3.1-8b-instant"),
+        "model": get_groq_model(),
         "messages": [{"role": "system", "content": system_prompt}, *messages],
         "temperature": 0.45,
         "max_tokens": 280,
